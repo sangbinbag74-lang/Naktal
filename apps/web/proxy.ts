@@ -1,5 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextRequest, type NextFetchEvent } from "next/server";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
 
 /**
@@ -52,7 +52,15 @@ function isInternalCall(request: NextRequest): boolean {
   return false;
 }
 
-async function apiOverLimit(request: NextRequest, userId: string | null): Promise<NextResponse | null> {
+/**
+ * 응답을 기다리게 하지 않는 과다 조회 차단 (2026-12-15 속도 개선 — 박상빈님 승인)
+ *  - 카운트(rate_limit_hit RPC)는 매 요청 그대로 기록하되 응답 뒤(waitUntil)에서 실행 → 요청당 0.1~0.45초 절약
+ *  - 한도를 넘은 키는 서버 메모리에 "차단 종료 시각"을 기억 → 그 다음 요청부터 즉시 429
+ *  - 차이: 서버 인스턴스마다 한도 초과 후 1건까지는 통과할 수 있음 (공격성 조회 차단 목적엔 영향 없음)
+ */
+const blockedUntil = new Map<string, number>();
+
+function apiOverLimit(request: NextRequest, userId: string | null, event: NextFetchEvent): NextResponse | null {
   const path = request.nextUrl.pathname;
   if (!path.startsWith("/api/")) return null;
   if (API_LIMIT_EXEMPT.some((p) => path.startsWith(p))) return null;
@@ -60,23 +68,35 @@ async function apiOverLimit(request: NextRequest, userId: string | null): Promis
 
   const who = userId ? `u:${userId}` : `ip:${getClientIp(request)}`;
   const lim = userId ? API_LIMIT.user : API_LIMIT.anon;
-  try {
-    const [m, d] = await Promise.all([
-      rateLimit(`api-min:${who}`, lim.perMin, 60),
-      rateLimit(`api-day:${who}`, lim.perDay, 86400),
-    ]);
-    const hit = !m.allowed ? m : !d.allowed ? d : null;
-    if (!hit) return null;
-    const retry = Math.max(1, Math.ceil((hit.resetAt.getTime() - Date.now()) / 1000));
-    console.error(`[rate-limit] 차단 ${who} ${path} (${!m.allowed ? "분당" : "일일"})`);
+
+  const until = blockedUntil.get(who);
+  if (until && until > Date.now()) {
+    const retry = Math.max(1, Math.ceil((until - Date.now()) / 1000));
+    console.error(`[rate-limit] 차단 ${who} ${path}`);
     return NextResponse.json(
       { error: "요청이 너무 많습니다. 잠시 후 다시 시도해주세요.", code: "RATE_LIMITED" },
       { status: 429, headers: { "Retry-After": String(retry) } },
     );
-  } catch (err) {
-    console.error("[rate-limit] 확인 실패 — 통과 처리", err);
-    return null;
   }
+  if (until) blockedUntil.delete(who);
+
+  event.waitUntil((async () => {
+    try {
+      const [m, d] = await Promise.all([
+        rateLimit(`api-min:${who}`, lim.perMin, 60),
+        rateLimit(`api-day:${who}`, lim.perDay, 86400),
+      ]);
+      const hit = !m.allowed ? m : !d.allowed ? d : null;
+      if (hit) {
+        if (blockedUntil.size > 10000) blockedUntil.clear();
+        blockedUntil.set(who, hit.resetAt.getTime());
+        console.error(`[rate-limit] 한도 초과 ${who} ${path} (${!m.allowed ? "분당" : "일일"}) — 다음 요청부터 차단`);
+      }
+    } catch (err) {
+      console.error("[rate-limit] 확인 실패 — 통과 처리", err);
+    }
+  })());
+  return null;
 }
 
 /** 단계별 소요시간 → Server-Timing 헤더 (2026-12-15 속도 원인 측정용, 값만 노출) */
@@ -85,7 +105,7 @@ function timed(res: NextResponse, marks: [string, number][]): NextResponse {
   return res;
 }
 
-export async function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest, event: NextFetchEvent) {
   const tStart = performance.now();
   const marks: [string, number][] = [];
   let supabaseResponse = NextResponse.next({ request });
@@ -111,15 +131,17 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims: ES256 JWT 를 로컬에서 검증 (JWKS 캐시) → Auth 서버 왕복 제거 (2026-12-15, 요청당 0.1~0.6초 절약)
+  //  만료된 토큰은 내부에서 갱신 후 쿠키 재설정. 각 API 라우트는 기존대로 getUser 로 엄격 검증.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const sub = claimsData?.claims?.sub;
+  const user = typeof sub === "string" && sub ? { id: sub } : null;
   marks.push(["px_auth", performance.now() - tStart]);
 
   const pathname = request.nextUrl.pathname;
 
   const tRl = performance.now();
-  const limited = await apiOverLimit(request, user?.id ?? null);
+  const limited = apiOverLimit(request, user?.id ?? null, event);
   marks.push(["px_ratelimit", performance.now() - tRl]);
   if (limited) return limited;
 
