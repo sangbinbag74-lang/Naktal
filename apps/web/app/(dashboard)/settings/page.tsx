@@ -11,6 +11,34 @@ export default function SettingsPage() {
   const [plan, setPlan] = useState("FREE");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [withdrawConfirm, setWithdrawConfirm] = useState("");
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [withdrawError, setWithdrawError] = useState("");
+
+  async function handleWithdraw() {
+    setWithdrawing(true);
+    setWithdrawError("");
+    try {
+      const res = await fetch("/api/account/withdraw", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: withdrawConfirm }),
+      });
+      const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !d.ok) {
+        setWithdrawError(d.error ?? "탈퇴 처리 중 오류가 발생했습니다.");
+        return;
+      }
+      await createClient().auth.signOut().catch(() => {});
+      window.location.href = "/";
+    } catch (err) {
+      console.error("[withdraw]", err);
+      setWithdrawError("탈퇴 처리 중 오류가 발생했습니다.");
+    } finally {
+      setWithdrawing(false);
+    }
+  }
 
   useEffect(() => {
     const supabase = createClient();
@@ -147,6 +175,55 @@ export default function SettingsPage() {
             {saved ? "✓ 저장 완료" : saving ? "저장 중..." : "저장"}
           </button>
         </form>
+      </div>
+
+      <div style={card}>
+        <h3 style={{ fontSize: 15, fontWeight: 700, color: "#0F172A", margin: "0 0 4px" }}>회원 탈퇴</h3>
+        <p style={{ fontSize: 12, color: "#94A3B8", margin: "0 0 14px", lineHeight: 1.7 }}>
+          탈퇴 시 사업자 정보·연락처·알림·경쟁사 추적 설정이 즉시 삭제되며 되돌릴 수 없습니다.<br />
+          카카오 본인인증 정보는 부정 가입 방지·분쟁 대비 목적으로 5년간 보존되고, 결제·계약 기록은 관계 법령에 따라 보존됩니다.
+        </p>
+        {!withdrawOpen ? (
+          <button
+            type="button"
+            onClick={() => setWithdrawOpen(true)}
+            style={{ height: 40, padding: "0 18px", borderRadius: 10, border: "1px solid #FECACA", background: "#fff", color: "#DC2626", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+          >
+            회원 탈퇴
+          </button>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <label style={lbl}>확인을 위해 <strong style={{ color: "#DC2626" }}>탈퇴</strong>를 입력해주세요</label>
+            <input
+              value={withdrawConfirm}
+              onChange={e => setWithdrawConfirm(e.target.value)}
+              placeholder="탈퇴"
+              style={inp}
+            />
+            {withdrawError && <div style={{ fontSize: 12.5, color: "#DC2626" }}>{withdrawError}</div>}
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                type="button"
+                disabled={withdrawing || withdrawConfirm.trim() !== "탈퇴"}
+                onClick={handleWithdraw}
+                style={{
+                  height: 40, padding: "0 18px", borderRadius: 10, border: "none", fontSize: 13, fontWeight: 700,
+                  background: withdrawing || withdrawConfirm.trim() !== "탈퇴" ? "#FCA5A5" : "#DC2626", color: "#fff",
+                  cursor: withdrawing || withdrawConfirm.trim() !== "탈퇴" ? "not-allowed" : "pointer",
+                }}
+              >
+                {withdrawing ? "처리 중..." : "탈퇴하기"}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setWithdrawOpen(false); setWithdrawConfirm(""); setWithdrawError(""); }}
+                style={{ height: 40, padding: "0 18px", borderRadius: 10, border: "1px solid #E2E8F0", background: "#fff", color: "#64748B", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+              >
+                취소
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
