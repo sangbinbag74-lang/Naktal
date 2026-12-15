@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { Resend } from "resend";
 import { sendAlimtalk, isSolapiConfigured } from "@/lib/notifications/solapi";
+import { FREE_OPEN_ALL } from "@/lib/plan-guard";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://naktal.me";
 
@@ -126,7 +127,7 @@ async function runNotify(): Promise<NextResponse> {
 
     // 카카오 알림톡 (솔라피, 2026-07-10) — LITE 이상 혜택, 유저당 일 1건 (첫 매칭 공고)
     const effPlan = user.grandfathered ? "PRO" : user.plan;
-    const alimtalkEligible = effPlan === "LITE" || effPlan === "STANDARD" || effPlan === "PRO" || effPlan === "BIZ" || effPlan === "MASTER";
+    const alimtalkEligible = FREE_OPEN_ALL || effPlan === "LITE" || effPlan === "STANDARD" || effPlan === "PRO" || effPlan === "BIZ" || effPlan === "MASTER";
     const first = matched[0];
     if (alimtalkEligible && first && user.notifyPhone && isSolapiConfigured() && !alimtalkSentUser.has(user.id)) {
       const ok = await sendAlimtalk({

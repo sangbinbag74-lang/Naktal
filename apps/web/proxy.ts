@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { rateLimit, getClientIp } from "@/lib/rate-limit";
 
 /**
  * Naktal.me 라우트 가드 — 박상빈님 5/20 CLAUDE.md L7 명시 보호 라우트
@@ -19,6 +20,64 @@ const PROTECTED_PATHS = [
   "/bid-request",
   "/bid-result",
 ];
+
+/**
+ * 과다 조회 차단 (2026-12-15 박상빈님 지시 — 전 기능 무료 개방 + 공격성 조회만 막는다)
+ *  - 대상: /api/* 만. 페이지는 제외 (검색엔진·AI 크롤러 유입 보호).
+ *  - 키: 로그인 = user.id / 비로그인 = IP. 분당 + 일일 두 창.
+ *  - 제외: cron·admin·auth·결제·웹훅·서버간 알림 / CRON_SECRET Bearer / 내부 ML 호출(X-API-Key)
+ *  - DB 오류 시 통과시킨다 (정상 사용자 차단보다 일시 미적용이 낫다).
+ */
+const API_LIMIT = {
+  user: { perMin: 120, perDay: 5000 },
+  anon: { perMin: 60, perDay: 1500 },
+};
+const API_LIMIT_EXEMPT = [
+  "/api/cron/",
+  "/api/admin/",
+  "/api/auth/",
+  "/api/payment/",
+  "/api/webhook",
+  "/api/alerts/notify",
+  "/api/alerts/bid-won",
+];
+
+function isInternalCall(request: NextRequest): boolean {
+  const cron = process.env.CRON_SECRET;
+  if (cron && request.headers.get("authorization") === `Bearer ${cron}`) return true;
+  const mlKey = process.env.ML_API_KEY;
+  if (mlKey && request.headers.get("x-api-key") === mlKey) return true;
+  // ML_API_KEY 미설정 환경에서는 서버간 ML 호출을 구분할 수 없으므로 ML 경로는 제한하지 않는다
+  if (!mlKey && request.nextUrl.pathname.startsWith("/api/ml-predict")) return true;
+  return false;
+}
+
+async function apiOverLimit(request: NextRequest, userId: string | null): Promise<NextResponse | null> {
+  const path = request.nextUrl.pathname;
+  if (!path.startsWith("/api/")) return null;
+  if (API_LIMIT_EXEMPT.some((p) => path.startsWith(p))) return null;
+  if (isInternalCall(request)) return null;
+
+  const who = userId ? `u:${userId}` : `ip:${getClientIp(request)}`;
+  const lim = userId ? API_LIMIT.user : API_LIMIT.anon;
+  try {
+    const [m, d] = await Promise.all([
+      rateLimit(`api-min:${who}`, lim.perMin, 60),
+      rateLimit(`api-day:${who}`, lim.perDay, 86400),
+    ]);
+    const hit = !m.allowed ? m : !d.allowed ? d : null;
+    if (!hit) return null;
+    const retry = Math.max(1, Math.ceil((hit.resetAt.getTime() - Date.now()) / 1000));
+    console.error(`[rate-limit] 차단 ${who} ${path} (${!m.allowed ? "분당" : "일일"})`);
+    return NextResponse.json(
+      { error: "요청이 너무 많습니다. 잠시 후 다시 시도해주세요.", code: "RATE_LIMITED" },
+      { status: 429, headers: { "Retry-After": String(retry) } },
+    );
+  } catch (err) {
+    console.error("[rate-limit] 확인 실패 — 통과 처리", err);
+    return null;
+  }
+}
 
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -49,6 +108,9 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
+
+  const limited = await apiOverLimit(request, user?.id ?? null);
+  if (limited) return limited;
 
   // 비로그인 사용자가 보호된 경로 접근 시 /login redirect
   // /admin 경로는 naktal_admin 쿠키가 있으면 admin layout이 자체 검증하므로 통과

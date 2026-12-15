@@ -11,6 +11,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { Resend } from "resend";
+import { FREE_OPEN_ALL } from "@/lib/plan-guard";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -48,7 +49,7 @@ function buildHtml(bizName: string, ym: string, s: {
   return `
 <div style="font-family:sans-serif;max-width:600px;margin:auto;padding:24px;background:#f8fafc">
   <div style="background:#fff;border-radius:12px;padding:28px;border:1px solid #e8ecf2">
-    <div style="display:inline-block;font-size:10.5px;font-weight:800;color:#F8FAFC;background:#0F172A;padding:3px 10px;border-radius:99px;margin-bottom:10px">MASTER 전용 월간 백테스트</div>
+    <div style="display:inline-block;font-size:10.5px;font-weight:800;color:#F8FAFC;background:#0F172A;padding:3px 10px;border-radius:99px;margin-bottom:10px">월간 맞춤 백테스트</div>
     <h1 style="color:#1B3A6B;font-size:20px;margin:0 0 4px">${ym} 맞춤 백테스트 리포트</h1>
     <p style="color:#64748B;font-size:13px;margin:0 0 18px">${bizName}님이 지난달 열람하신 공고의 AI 예측 사후 검증입니다.</p>
 
@@ -92,13 +93,14 @@ async function runMonthlyBacktest(): Promise<NextResponse> {
   const monthEnd = new Date(now.getFullYear(), now.getMonth(), 1);
   const ymLabel = `${monthStart.getFullYear()}년 ${monthStart.getMonth() + 1}월`;
 
-  // MASTER 회원
-  const { data: masters } = await admin
+  // MASTER 회원 (전면 무료 개방 중에는 전 회원 — 열람 0건이면 아래에서 skip)
+  let mastersQuery = admin
     .from("User")
     .select("id,supabaseId,bizName,notifyEmail")
-    .eq("plan", "MASTER")
     .eq("isActive", true)
     .not("notifyEmail", "is", null);
+  if (!FREE_OPEN_ALL) mastersQuery = mastersQuery.eq("plan", "MASTER");
+  const { data: masters } = await mastersQuery;
   if (!masters || masters.length === 0) return NextResponse.json({ ok: true, sent: 0, message: "MASTER 회원 없음" });
 
   let sent = 0;

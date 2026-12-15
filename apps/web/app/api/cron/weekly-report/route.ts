@@ -11,6 +11,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { Resend } from "resend";
+import { FREE_OPEN_ALL } from "@/lib/plan-guard";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -48,7 +49,7 @@ function buildHtml(
 
   const deepHtml = !isDeep ? "" : `
     <div style="margin-top:20px;padding:16px;border:1px solid #E9D5FF;border-radius:10px;background:#FAF5FF">
-      <div style="font-size:12px;font-weight:800;color:#6D28D9;margin-bottom:10px">📊 비즈·마스터 심층 — 지난주 발주처 낙찰 TOP</div>
+      <div style="font-size:12px;font-weight:800;color:#6D28D9;margin-bottom:10px">📊 심층 — 지난주 발주처 낙찰 TOP</div>
       ${orgTops.length === 0 ? `<div style="font-size:12px;color:#94A3B8">지난주 낙찰 데이터가 부족합니다.</div>` : `
       <table style="width:100%;font-size:12.5px;border-collapse:collapse">
         ${orgTops.map((o) => `<tr><td style="padding:4px 0;color:#374151">${o.org}</td><td style="text-align:right;color:#64748B">${o.count}건 · 평균 낙찰률 ${o.avgRate.toFixed(2)}%</td></tr>`).join("")}
@@ -175,7 +176,7 @@ async function runWeeklyReport(): Promise<NextResponse> {
   let sent = 0;
   for (const u of users as { id: string; bizName: string; notifyEmail: string; plan: string; grandfathered: boolean }[]) {
     const effectivePlan = u.grandfathered ? "PRO" : u.plan;
-    const isDeep = effectivePlan === "BIZ" || effectivePlan === "MASTER";
+    const isDeep = FREE_OPEN_ALL || effectivePlan === "BIZ" || effectivePlan === "MASTER";
     const competitorWins = (watchByUser.get(u.id) ?? []).map((name) => ({
       name,
       count: winnerNorms.filter((wn) => wn.length >= 2 && (wn.includes(norm(name)) || norm(name).includes(wn))).length,

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 
 /**
  * DELETE /api/analysis/sajung-cache?annId=xxx
@@ -7,6 +7,11 @@ import { createAdminClient } from "@/lib/supabase/server";
  * 삭제 후 다음 조회 시 새로 분석됩니다.
  */
 export async function DELETE(req: NextRequest) {
+  // 비로그인 호출로 캐시를 반복 삭제해 재계산 부하를 유발하는 것을 막는다 (2026-12-15)
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+
   const annId = req.nextUrl.searchParams.get("annId");
   if (!annId) {
     return NextResponse.json({ error: "annId required" }, { status: 400 });
