@@ -3,6 +3,7 @@
   "outputDirectory": ".next",
   "installCommand": "cd ../.. && pnpm install --no-frozen-lockfile",
   "framework": "nextjs",
+  "regions": ["icn1"],
   "functions": {
     "app/api/strategy/recommend/route.ts": { "maxDuration": 30 },
     "app/api/realtime/recommend-live/route.ts": { "maxDuration": 30 },
