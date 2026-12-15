@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { FREE_OPEN_ALL } from "@/lib/plan-guard";
 
 interface SidebarProps {
   isAdmin?: boolean;
@@ -30,7 +31,7 @@ const MENU_SECTIONS = [
     label: "계정",
     items: [
       { href: "/profile",  label: "내 업체 정보", icon: "🏢" },
-      { href: "/billing",  label: "요금제",       icon: "💳" },
+      ...(FREE_OPEN_ALL ? [] : [{ href: "/billing",  label: "요금제",       icon: "💳" }]),
       { href: "/settings", label: "설정",         icon: "⚙" },
     ],
   },

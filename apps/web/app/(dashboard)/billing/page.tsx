@@ -4,6 +4,7 @@
 //  - 수수료 전면 폐지, 구독 단일 수익. 토스 계약 체결 전까지 계좌이체 단독.
 //  - "자동 갱신" 표기 금지 (정기결제 미구현 — 허위표시 방지). 입금 확인 후 기간제 활성화.
 import { useState, useEffect } from "react";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { FREE_OPEN_ALL } from "@/lib/plan-guard";
 
@@ -72,6 +73,8 @@ const PLANS: {
 const fmt = (n: number) => n.toLocaleString("ko-KR");
 
 export default function BillingPage() {
+  // 전면 무료 개방 중에는 요금표를 노출하지 않는다 (FREE_OPEN_ALL 은 상수라 훅 순서 영향 없음)
+  if (FREE_OPEN_ALL) redirect("/pricing");
   const [period, setPeriod] = useState<Period>("MONTHLY");
   const [currentPlan, setCurrentPlan] = useState<string | null>(null);
   const [grandfathered, setGrandfathered] = useState(false);

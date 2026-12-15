@@ -34,6 +34,16 @@ export const metadata: Metadata = {
   },
 };
 
+const FREE_OPEN_FEATURES = [
+  "공고 검색·상세 무제한",
+  "사정율 박스권(범위) 전 공고",
+  "공고 AI 분석 무제한 (정밀 투찰가·번호)",
+  "실시간 참여자 모니터",
+  "경쟁사·발주처 심층 분석",
+  "공고 알림·경쟁사 추적 무제한",
+  "개찰 후 성적표 알림",
+];
+
 const TIERS = [
   {
     name: "무료",
@@ -142,11 +152,27 @@ export default function PricingPage() {
           </h1>
           <p style={{ fontSize: 15, color: "#64748B", margin: 0 }}>
             {FREE_OPEN_ALL
-              ? "아래 요금제의 모든 기능이 현재 무료로 열려 있습니다. 가입만 하시면 바로 이용하실 수 있습니다."
+              ? "모든 기능이 현재 무료로 열려 있습니다. 가입만 하시면 바로 이용하실 수 있습니다."
               : "낙찰해도 떼가는 돈이 없습니다 — 구독만으로 모든 기능을 사용합니다. 연간 결제 시 2개월 무료."}
           </p>
         </div>
 
+        {FREE_OPEN_ALL ? (
+          <div style={{ maxWidth: 440, margin: "0 auto", background: "#fff", borderRadius: 16, padding: "30px 28px", border: "2px solid #1B3A6B", boxShadow: "0 4px 24px rgba(27,58,107,0.10)" }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "#1B3A6B", marginBottom: 8 }}>전 기능 무료</div>
+            <div style={{ fontSize: 30, fontWeight: 800, color: "#0F172A", lineHeight: 1.1 }}>0<span style={{ fontSize: 15, fontWeight: 600 }}>원</span></div>
+            <div style={{ fontSize: 12, color: "#059669", fontWeight: 700, margin: "4px 0 20px" }}>구독료 0원 · 낙찰 수수료 0원 · 카드 등록 불필요</div>
+            {FREE_OPEN_FEATURES.map((f) => (
+              <div key={f} style={{ display: "flex", gap: 8, marginBottom: 9 }}>
+                <span style={{ color: "#059669", fontSize: 13, lineHeight: "19px", flexShrink: 0 }}>✓</span>
+                <span style={{ fontSize: 13.5, color: "#374151", lineHeight: "19px" }}>{f}</span>
+              </div>
+            ))}
+            <Link href="/signup" style={{ marginTop: 20, height: 46, borderRadius: 10, fontSize: 14, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none", background: "#1B3A6B", color: "#fff" }}>
+              무료로 시작
+            </Link>
+          </div>
+        ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
           {TIERS.map((t) => (
             <div key={t.name} style={{
@@ -192,6 +218,7 @@ export default function PricingPage() {
             </div>
           ))}
         </div>
+        )}
 
         <div style={{ marginTop: 36, textAlign: "center", display: "flex", flexDirection: "column", gap: 8 }}>
           <div style={{ fontSize: 13, color: "#64748B" }}>
