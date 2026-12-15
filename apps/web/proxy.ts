@@ -124,8 +124,9 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // 로그인 사용자가 /login 또는 /signup 접근 시 /dashboard redirect
-  if (user && (pathname === "/login" || pathname === "/signup")) {
+  // 로그인 사용자가 / · /login · /signup 접근 시 /dashboard redirect
+  // ("/" 는 홈이 정적 페이지가 되면서 page.tsx 대신 여기서 처리 — 2026-12-15)
+  if (user && (pathname === "/" || pathname === "/login" || pathname === "/signup")) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     return NextResponse.redirect(url);

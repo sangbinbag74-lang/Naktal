@@ -136,16 +136,47 @@ const CHECKS: Check[] = [
 
   const summary: { name: string; pct: number; status: string }[] = [];
 
+  // 테이블당 1회 스캔 (2026-12-15 박상빈님 승인 — DB 부하 감소)
+  //  기존: 필드마다 전체 COUNT + 채움 COUNT 따로 → 큰 테이블을 최대 6번 풀스캔
+  //  변경: 같은 테이블의 전체·채움 COUNT 를 COUNT(*) FILTER 로 한 쿼리에 → 숫자는 동일, 스캔 1회
+  const SIMPLE = /^SELECT COUNT\(\*\)::bigint AS n FROM "(\w+)" WHERE ([\s\S]+)$/;
+  const pre = new Map<Check, { total: number; filled: number } | Error>();
+  const groups = new Map<string, { c: Check; where: string }[]>();
+  for (const c of CHECKS) {
+    const m = c.filledSql.match(SIMPLE);
+    if (!m || c.totalSql !== `SELECT COUNT(*)::bigint AS n FROM "${m[1]}"`) continue;
+    const g = groups.get(m[1]) ?? [];
+    g.push({ c, where: m[2] });
+    groups.set(m[1], g);
+  }
+  for (const [table, g] of groups) {
+    const cols = g.map((x, i) => `COUNT(*) FILTER (WHERE ${x.where})::bigint AS f${i}`).join(", ");
+    try {
+      const r = await pool.query(`SELECT COUNT(*)::bigint AS t, ${cols} FROM "${table}"`);
+      g.forEach((x, i) => pre.set(x.c, { total: Number(r.rows[0].t), filled: Number(r.rows[0][`f${i}`]) }));
+    } catch (e) {
+      g.forEach((x) => pre.set(x.c, e as Error));
+    }
+  }
+
   for (const c of CHECKS) {
     const label = `${c.table}.${c.field}`;
     console.log(`\n━━━ ${label} ━━━`);
     try {
-      const [tot, fill] = await Promise.all([
-        pool.query(c.totalSql),
-        pool.query(c.filledSql),
-      ]);
-      const total = Number(tot.rows[0].n);
-      const filled = Number(fill.rows[0].n);
+      let total: number;
+      let filled: number;
+      const p = pre.get(c);
+      if (p instanceof Error) throw p;
+      if (p) {
+        ({ total, filled } = p);
+      } else {
+        const [tot, fill] = await Promise.all([
+          pool.query(c.totalSql),
+          pool.query(c.filledSql),
+        ]);
+        total = Number(tot.rows[0].n);
+        filled = Number(fill.rows[0].n);
+      }
       const pct = total > 0 ? (filled / total) * 100 : 0;
       let status = "";
       if (pct < 1) status = "🔴 거의 비어있음";
