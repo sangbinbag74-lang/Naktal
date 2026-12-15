@@ -1000,9 +1000,8 @@ function Footer() {
     ["대표자", "박상빈"],
     ["사업자등록번호", "398-87-03453"],
     ["주소", "대전광역시 유성구 장대로 106, 2층 제이321호"],
-    ["문의", "카카오톡 채널 낙비"],
   ];
-  // 4 컬럼 정책·서비스 링크
+  // 3 컬럼 정책·서비스 링크
   const linkGroups: { title: string; links: { label: string; href: string }[] }[] = [
     {
       title: "서비스",
@@ -1027,19 +1026,12 @@ function Footer() {
         { label: "개인정보처리방침", href: "/privacy" },
       ],
     },
-    {
-      title: "고객지원",
-      links: [
-        { label: "💬 카카오톡 채널", href: "http://pf.kakao.com/_SQxmKX" },
-        { label: "1:1 채팅 문의", href: "http://pf.kakao.com/_SQxmKX/chat" },
-      ],
-    },
   ];
   return (
     <footer style={{ background: "#0A1428", color: "rgba(255,255,255,0.5)", padding: "64px 0 40px", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
       <div className="nk-container">
-        {/* 상단: 회사 정보 + 4 컬럼 링크 */}
-        <div style={{ display: "grid", gridTemplateColumns: "1.6fr 1fr 1fr 1fr 1fr", gap: 36, paddingBottom: 36, borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+        {/* 상단: 회사 정보 + 3 컬럼 링크 */}
+        <div style={{ display: "grid", gridTemplateColumns: "1.6fr 1fr 1fr 1fr", gap: 36, paddingBottom: 36, borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18 }}>
               <div style={{ width: 28, height: 28, borderRadius: 7, background: "var(--navy-800)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 14, letterSpacing: "-0.04em" }}>낙</div>

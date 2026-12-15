@@ -114,10 +114,7 @@ export default function FaqPage() {
       </header>
 
       <main style={{ maxWidth: 720, margin: "0 auto", padding: "48px 24px" }}>
-        <h1 style={{ fontSize: 28, fontWeight: 800, color: "#0F172A", marginBottom: 8 }}>자주 묻는 질문</h1>
-        <p style={{ color: "#64748B", fontSize: 14, marginBottom: 40 }}>
-          추가 문의는 카카오톡 채널 <a href="http://pf.kakao.com/_SQxmKX/chat" target="_blank" rel="noopener noreferrer" style={{ color: "#1B3A6B", fontWeight: 600, textDecoration: "underline" }}>낙비 (@naktal)</a>로 보내주세요.
-        </p>
+        <h1 style={{ fontSize: 28, fontWeight: 800, color: "#0F172A", marginBottom: 40 }}>자주 묻는 질문</h1>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {FAQS.map((f) => (

@@ -98,26 +98,6 @@ export default function RefundPolicyPage() {
           ))}
         </div>
 
-        {/* 카카오톡 채널 CTA */}
-        <div style={{ marginTop: 28, background: "#FEE500", borderRadius: 12, padding: "20px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
-          <div>
-            <div style={{ fontSize: 14, fontWeight: 700, color: "#191600", marginBottom: 4 }}>환불 신청은 카카오톡 채널로</div>
-            <div style={{ fontSize: 12, color: "#3C1E1E" }}>1:1 채팅으로 빠르게 처리해드립니다</div>
-          </div>
-          <a
-            href="http://pf.kakao.com/_SQxmKX/chat"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              background: "#191600", color: "#FEE500",
-              padding: "10px 22px", borderRadius: 8,
-              fontSize: 14, fontWeight: 700,
-              textDecoration: "none", whiteSpace: "nowrap",
-            }}
-          >
-            💬 카톡 문의하기
-          </a>
-        </div>
 
         <div style={{ marginTop: 16, padding: "16px 20px", background: "#fff", borderRadius: 10, border: "1px solid #E8ECF2", fontSize: 13, color: "#64748B" }}>
           관련 문서: <Link href="/terms" style={{ color: "#1B3A6B", textDecoration: "underline" }}>이용약관</Link> · <Link href="/privacy" style={{ color: "#1B3A6B", textDecoration: "underline" }}>개인정보처리방침</Link> · <Link href="/pricing" style={{ color: "#1B3A6B", textDecoration: "underline" }}>요금 안내</Link>

@@ -162,17 +162,7 @@ export default function RootLayout({
           addressCountry: "KR",
         },
         founder: { "@type": "Person", name: "박상빈" },
-        contactPoint: {
-          "@type": "ContactPoint",
-          url: "http://pf.kakao.com/_SQxmKX",
-          contactType: "customer service",
-          areaServed: "KR",
-          availableLanguage: ["Korean"],
-        },
         taxID: "398-87-03453",
-        sameAs: [
-          "http://pf.kakao.com/_SQxmKX",
-        ],
       },
       {
         "@type": "WebSite",
