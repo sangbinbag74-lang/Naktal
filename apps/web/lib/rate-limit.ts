@@ -31,6 +31,20 @@ export async function rateLimit(
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
   );
 
+  // 원자적 카운터 우선 (packages/db/prisma/sql/rate_limit_hit.sql). 동시 요청에도 유실 없음.
+  // 함수가 아직 없거나 오류면 아래 기존 방식으로 진행한다.
+  const { data: rpcRows, error: rpcErr } = await supabase.rpc("rate_limit_hit", {
+    p_key: key, p_limit: limit, p_window_sec: windowSec,
+  });
+  const row = Array.isArray(rpcRows) ? (rpcRows[0] as { allowed?: boolean; hit_count?: number; reset_at?: string } | undefined) : undefined;
+  if (!rpcErr && row && typeof row.allowed === "boolean" && typeof row.hit_count === "number" && row.reset_at) {
+    return {
+      allowed: row.allowed,
+      remaining: Math.max(0, limit - row.hit_count),
+      resetAt: new Date(row.reset_at),
+    };
+  }
+
   const now = new Date();
   const resetAt = new Date(now.getTime() + windowSec * 1000);
 
