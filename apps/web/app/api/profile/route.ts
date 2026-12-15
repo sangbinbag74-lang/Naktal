@@ -69,11 +69,14 @@ async function getOrCreateDbUserId(
 }
 
 export async function GET(): Promise<NextResponse> {
+  const t0 = performance.now();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const t1 = performance.now();
 
   const result = await getOrCreateDbUserId(user.id, user.email ?? "");
+  const t2 = performance.now();
   if (!result.id) return NextResponse.json({});
 
   const admin = createAdminClient();
@@ -115,7 +118,10 @@ export async function GET(): Promise<NextResponse> {
       }
     }
   }
-  return NextResponse.json(data ?? {});
+  const res = NextResponse.json(data ?? {});
+  // 속도 원인 측정 (2026-12-15) — 단계별 ms 만 노출
+  res.headers.set("X-Route-Timing", `rt_auth;dur=${(t1 - t0).toFixed(0)}, rt_user;dur=${(t2 - t1).toFixed(0)}, rt_profile;dur=${(performance.now() - t2).toFixed(0)}`);
+  return res;
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {

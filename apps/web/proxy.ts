@@ -79,7 +79,15 @@ async function apiOverLimit(request: NextRequest, userId: string | null): Promis
   }
 }
 
+/** 단계별 소요시간 → Server-Timing 헤더 (2026-12-15 속도 원인 측정용, 값만 노출) */
+function timed(res: NextResponse, marks: [string, number][]): NextResponse {
+  res.headers.set("Server-Timing", marks.map(([n, d]) => `${n};dur=${d.toFixed(0)}`).join(", "));
+  return res;
+}
+
 export async function proxy(request: NextRequest) {
+  const tStart = performance.now();
+  const marks: [string, number][] = [];
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -106,10 +114,13 @@ export async function proxy(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  marks.push(["px_auth", performance.now() - tStart]);
 
   const pathname = request.nextUrl.pathname;
 
+  const tRl = performance.now();
   const limited = await apiOverLimit(request, user?.id ?? null);
+  marks.push(["px_ratelimit", performance.now() - tRl]);
   if (limited) return limited;
 
   // 비로그인 사용자가 보호된 경로 접근 시 /login redirect
@@ -148,7 +159,8 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  return supabaseResponse;
+  marks.push(["px_total", performance.now() - tStart]);
+  return timed(supabaseResponse, marks);
 }
 
 export const config = {
