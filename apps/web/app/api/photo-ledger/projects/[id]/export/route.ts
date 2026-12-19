@@ -75,7 +75,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
     const ws = wb.addWorksheet(sheetName(s, used), {
       pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true },
     });
-    ws.columns = [{ width: 58 }, { width: 10 }, { width: 32 }];
+    ws.columns = [{ width: 62 }, { width: 10 }, { width: 32 }];
     const items = list.filter((p) => p.sheet === s);
     let r = 1;
     for (let i = 0; i < Math.max(items.length, 1); i += PER_PAGE) {
@@ -102,7 +102,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
         ];
         rows.forEach(([k, v], j) => {
           const row = ws.getRow(top + j);
-          row.height = 57;
+          row.height = 62;
           const kc = row.getCell(2), vc = row.getCell(3);
           kc.value = k; vc.value = String(v); // 문자열로만 저장 (수식으로 해석되지 않음, 플랜 15-2)
           kc.font = { bold: true }; kc.alignment = { horizontal: "center", vertical: "middle" };
@@ -113,7 +113,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
         const buf = imgs.get(p.id);
         if (buf) {
           const imageId = wb.addImage({ buffer: buf as unknown as ExcelJS.Buffer, extension: "jpeg" });
-          ws.addImage(imageId, { tl: { col: 0.08, row: top - 1 + 0.08 }, ext: { width: 400, height: 300 } });
+          ws.addImage(imageId, { tl: { col: 0.08, row: top - 1 + 0.08 }, ext: { width: 432, height: 324 } });
         }
         r += ROWS_PER_PHOTO;
         ws.getRow(r).height = 10;
