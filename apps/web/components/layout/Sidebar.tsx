@@ -16,6 +16,7 @@ const MENU_SECTIONS = [
       { href: "/qualification", label: "적격심사 계산기", icon: "🧮" },
       { href: "/realtime", label: "실시간 모니터", icon: "📡" },
       { href: "/competitors", label: "경쟁사 분석", icon: "🔍" },
+      { href: "/photo-ledger", label: "사진대지", icon: "📷" },
     ],
   },
   {

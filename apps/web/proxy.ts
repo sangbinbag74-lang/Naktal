@@ -19,6 +19,7 @@ const PROTECTED_PATHS = [
   "/strategy",
   "/bid-request",
   "/bid-result",
+  "/photo-ledger",
 ];
 
 /**
